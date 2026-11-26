@@ -1,52 +1,52 @@
 # Thronefall RL
 
-Agent d'apprentissage par renforcement (RL) **hiérarchique Jour / Nuit** conçu pour apprendre à jouer à un jeu de stratégie et de défense de vagues (type *Thronefall*) sous **Linux (Arch Linux / Wayland)** avec accélération **AMD ROCm**.
+A **hierarchical Day / Night** reinforcement learning (RL) agent designed to learn how to play a wave-defense strategy game (such as *Thronefall*) on **Linux (Arch Linux / Wayland)** with **AMD ROCm** GPU acceleration.
 
 ---
 
-## Concept du projet
+## Project Concept
 
-Le jeu alterne deux phases aux dynamiques radicalement différentes, modélisées ici par une architecture à deux niveaux :
+The game alternates between two phases with fundamentally different dynamics, modeled here with a two-level hierarchical architecture:
 
-1. **Phase Jour — `DayStrategist` (haut niveau)** :
-   - Gestion de l'économie (or, rendement des bâtiments).
-   - Placement et amélioration des défenses, casernes et structures économiques.
-   - Décision du moment optimal pour déclencher la vague nocturne.
-2. **Phase Nuit — `NightFighter` (bas niveau / temps réel)** :
-   - Contrôle direct du héros (déplacements, positionnement, esquive).
-   - Déclenchement des capacités actives et soutien des défenses face aux vagues ennemies.
+1. **Day Phase — `DayStrategist` (High-Level)**
+   - Economy management (gold income and resource allocation).
+   - Building placement and upgrades (defenses, barracks, and economic structures).
+   - Deciding the optimal moment to trigger the incoming night wave.
+2. **Night Phase — `NightFighter` (Low-Level / Real-Time)**
+   - Direct hero control (movement, positioning, and dodging).
+   - Triggering active abilities and supporting defenses against enemy waves.
 
-### Exécution sous Linux / Wayland
+### Running on Linux / Wayland
 
-Pour garantir une capture vidéo fiable et une injection d'entrées compatible Wayland sans dépendre de X11 pur :
+To ensure reliable frame capture and input injection under Wayland without relying on pure X11 tools:
 
-- **Gamescope** isole le jeu dans un compositeur dédié à résolution fixe et expose une fenêtre exploitable par `mss` via XWayland.
-- **`evdev` (`uinput`)** crée un périphérique virtuel clavier/souris au niveau du noyau Linux, permettant d'envoyer des actions directement au jeu sous Wayland et Gamescope.
-- **Gymnasium + Stable-Baselines3 + PyTorch (ROCm)** assurent la boucle d'entraînement RL accélérée sur GPU AMD.
+- **Gamescope** isolates the game in a dedicated micro-compositor at a fixed resolution and exposes an XWayland window that `mss` can capture reliably.
+- **`evdev` (`uinput`)** creates a virtual kernel-level keyboard and pointer device, allowing low-level action injection directly into Gamescope and Wayland sessions.
+- **Gymnasium + Stable-Baselines3 + PyTorch (ROCm)** power the RL training loop with AMD GPU acceleration.
 
 ---
 
-## Architecture des dossiers
+## Directory Structure
 
 ```text
 thronefall-rl/
-├── configs/                # Fichiers de configuration YAML (hyperparamètres, résolutions, touches)
+├── configs/                # YAML configuration files (hyperparameters, resolutions, keybindings)
 │   └── .gitkeep
-├── models/                 # Modèles entraînés sauvegardés (ignorés par Git : *.pt, *.zip)
+├── models/                 # Saved trained models (ignored by Git: *.pt, *.zip)
 │   └── .gitkeep
 ├── src/
 │   ├── __init__.py
 │   ├── agents/
 │   │   ├── __init__.py
-│   │   ├── day_strategist.py   # Agent stratégique de la phase Jour
-│   │   └── night_fighter.py    # Agent tactique temps réel de la phase Nuit
+│   │   ├── day_strategist.py   # High-level strategic agent for the Day phase
+│   │   └── night_fighter.py    # Real-time tactical combat agent for the Night phase
 │   ├── env/
 │   │   ├── __init__.py
-│   │   └── game_env.py         # Environnement Gymnasium (capture + entrées + récompenses)
+│   │   └── game_env.py         # Gymnasium environment (capture + virtual input + rewards)
 │   └── utils/
 │       ├── __init__.py
-│       ├── screen_capture.py   # Capture d'écran rapide via mss + prétraitement OpenCV
-│       └── virtual_input.py    # Injection clavier/souris Wayland via evdev/UInput
+│       ├── screen_capture.py   # Fast screen capture via mss + OpenCV preprocessing
+│       └── virtual_input.py    # Wayland/Gamescope input injection via evdev/UInput
 ├── .gitignore
 ├── README.md
 └── requirements.txt
@@ -54,40 +54,40 @@ thronefall-rl/
 
 ---
 
-## Prérequis système (Arch Linux / Wayland / AMD ROCm)
+## System Prerequisites (Arch Linux / Wayland / AMD ROCm)
 
-### 1. Paquets système
+### 1. System Packages
 
-Assurez-vous que `gamescope` et la pile ROCm sont installés :
+Make sure `gamescope` and the ROCm stack are installed:
 
 ```bash
 sudo pacman -S gamescope rocminfo rocm-hip-sdk
 ```
 
-### 2. Permissions `/dev/uinput` pour `evdev`
+### 2. `/dev/uinput` Permissions for `evdev`
 
-L'injection d'entrées virtuelles nécessite l'accès à `/dev/uinput` :
+Virtual input injection requires read/write access to `/dev/uinput`:
 
 ```bash
-# Charger le module noyau (et le rendre persistant au démarrage)
+# Load the uinput kernel module and persist it across reboots
 sudo modprobe uinput
 echo "uinput" | sudo tee /etc/modules-load.d/uinput.conf
 
-# Ajouter l'utilisateur au groupe input et configurer la règle udev
+# Add your user to the input group and configure a udev rule
 sudo usermod -aG input "$USER"
 echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/99-uinput.rules
 sudo udevadm control --reload-rules && sudo udevadm trigger
 ```
 
-*(Reconnectez votre session après l'ajout au groupe `input`.)*
+*(Log out and log back in for the `input` group membership to take effect.)*
 
 ---
 
 ## Installation
 
-### 1. Créer et activer l'environnement virtuel
+### 1. Create and Activate a Virtual Environment
 
-> **Note Python / PyTorch ROCm** : vérifiez la compatibilité de votre version de Python avec les wheels PyTorch ROCm (ou utilisez Python 3.12 via `pyenv`/`uv`, ou le paquet Arch `python-pytorch-rocm` avec `--system-site-packages`).
+> **Python / PyTorch ROCm note**: verify that your Python version is supported by the PyTorch ROCm wheels (or use Python 3.12 via `pyenv`/`uv`, or Arch's `python-pytorch-rocm` package with `--system-site-packages`).
 
 ```bash
 python -m venv .venv
@@ -95,32 +95,32 @@ source .venv/bin/activate
 pip install --upgrade pip
 ```
 
-### 2. Installer PyTorch (ROCm) et les dépendances
+### 2. Install PyTorch (ROCm) and Project Dependencies
 
-Installez PyTorch avec l'index ROCm (adaptez `rocm6.2` à votre version de ROCm installée), puis le reste des paquets :
+Install PyTorch from the ROCm index first (adjust `rocm6.2` to match your installed ROCm version), then install the remaining dependencies:
 
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/rocm6.2
 pip install -r requirements.txt
 ```
 
-### 3. Vérifier la détection du GPU AMD
+### 3. Verify AMD GPU Detection
 
 ```bash
-python -c "import torch; print('ROCm/CUDA disponible :', torch.cuda.is_available()); print('GPU :', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'Aucun')"
+python -c "import torch; print('ROCm/CUDA available:', torch.cuda.is_available()); print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'None')"
 ```
 
 ---
 
-## Utilisation rapide
+## Quick Usage
 
-### Lancer le jeu dans Gamescope (résolution fixe)
+### Launch the Game in Gamescope (Fixed Resolution)
 
 ```bash
-gamescope -W 1280 -H 720 -r 60 -- <commande_lancement_jeu>
+gamescope -W 1280 -H 720 -r 60 -- <game_launch_command>
 ```
 
-### Suivre l'entraînement avec TensorBoard
+### Monitor Training with TensorBoard
 
 ```bash
 tensorboard --logdir runs
