@@ -1,0 +1,20 @@
+# Dépendances optimisées pour Linux (Arch/Wayland) et GPU AMD (ROCm / PyTorch).
+#
+# Recommandation PyTorch ROCm :
+# Installez d'abord PyTorch depuis l'index ROCm afin d'éviter le téléchargement
+# d'une wheel CUDA depuis PyPI (adaptez la version `rocm6.2` à votre stack ROCm) :
+#   pip install torch --index-url https://download.pytorch.org/whl/rocm6.2
+# Alternative sous Arch Linux : utilisez le paquet `python-pytorch-rocm`
+# avec un venv créé via `python -m venv --system-site-packages .venv`.
+
+--extra-index-url https://download.pytorch.org/whl/rocm6.2
+
+torch
+gymnasium
+stable-baselines3[extra]
+mss
+opencv-python-headless
+numpy
+evdev
+pyyaml
+tensorboard
