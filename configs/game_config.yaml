@@ -1,0 +1,38 @@
+# Base configuration for Thronefall RL under Linux / Wayland / Gamescope.
+
+game:
+  name: "Thronefall"
+  steam_app_id: 2239150
+
+display:
+  width: 1280
+  height: 720
+  fps: 60
+
+gamescope:
+  window_title: "Thronefall"
+  window_class: "gamescope"
+  force_grab_cursor: true
+  extra_args: []
+
+capture:
+  obs_width: 84
+  obs_height: 84
+  grayscale: false
+
+input:
+  device_name: "thronefall-rl-virtual-input"
+  key_tap_duration_s: 0.05
+  # Note: evdev uses physical Linux scancodes. On an AZERTY layout,
+  # KEY_W / KEY_A / KEY_S / KEY_D correspond to physical Z / Q / S / D keys.
+  keybindings:
+    move_up: "KEY_W"
+    move_left: "KEY_A"
+    move_down: "KEY_S"
+    move_right: "KEY_D"
+    action_build: "KEY_SPACE"
+    start_night: "KEY_SPACE"
+    command_units: "KEY_LEFTCTRL"
+    sprint: "KEY_LEFTSHIFT"
+    interact_alt: "KEY_E"
+    pause: "KEY_ESC"
