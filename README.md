@@ -26,14 +26,29 @@ To ensure reliable frame capture and input injection under Wayland without relyi
 
 ---
 
+## Roadmap
+
+- [x] **Step 1 — System Setup, Gamescope Isolation & Virtual Input Validation:** Configure `/dev/uinput` permissions (`scripts/setup_uinput.sh`), define base display/keybinding settings (`configs/game_config.yaml`), add the deterministic Gamescope Steam wrapper (`scripts/launch_game.sh`), and validate Wayland/Hyprland/Gamescope input injection (`scripts/test_uinput.py`).
+- [ ] **Step 2 — Screen Capture Pipeline & Game State Extraction:** Implement reliable window/region capture (`src/utils/screen_capture.py`) and HUD / Day-Night phase detection.
+- [ ] **Step 3 — Gymnasium Environment & Reward Shaping:** Complete `ThronefallEnv` (`src/env/game_env.py`) with action mapping, episode resets, and reward signals.
+- [ ] **Step 4 — Night Tactical Agent (`NightFighter`):** Train and evaluate the real-time combat policy (`src/agents/night_fighter.py`) on AMD ROCm.
+- [ ] **Step 5 — Day Strategic Agent (`DayStrategist`) & Hierarchical Loop:** Train the high-level Day economy/building agent (`src/agents/day_strategist.py`) and integrate the full Day/Night hierarchy.
+
+---
+
 ## Directory Structure
 
 ```text
 thronefall-rl/
-├── configs/                # YAML configuration files (hyperparameters, resolutions, keybindings)
+├── configs/
+│   ├── .gitkeep
+│   └── game_config.yaml        # Target resolution, FPS, Gamescope window & evdev keybindings
+├── models/                     # Saved trained models (ignored by Git: *.pt, *.zip)
 │   └── .gitkeep
-├── models/                 # Saved trained models (ignored by Git: *.pt, *.zip)
-│   └── .gitkeep
+├── scripts/
+│   ├── launch_game.sh          # Deterministic Gamescope Steam launch wrapper (1280x720@60)
+│   ├── setup_uinput.sh         # Idempotent /dev/uinput udev rule, input group & module setup
+│   └── test_uinput.py          # Diagnostic script validating virtual WASD/ZQSD + Space input
 ├── src/
 │   ├── __init__.py
 │   ├── agents/
@@ -66,18 +81,13 @@ sudo pacman -S gamescope rocminfo rocm-hip-sdk
 
 ### 2. `/dev/uinput` Permissions for `evdev`
 
-Virtual input injection requires read/write access to `/dev/uinput`:
+Virtual input injection requires read/write access to `/dev/uinput`. Run the automated, idempotent setup script:
 
 ```bash
-# Load the uinput kernel module and persist it across reboots
-sudo modprobe uinput
-echo "uinput" | sudo tee /etc/modules-load.d/uinput.conf
-
-# Add your user to the input group and configure a udev rule
-sudo usermod -aG input "$USER"
-echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/99-uinput.rules
-sudo udevadm control --reload-rules && sudo udevadm trigger
+./scripts/setup_uinput.sh
 ```
+
+This creates `/etc/udev/rules.d/99-uinput.rules` (`SUBSYSTEM=="misc", KERNEL=="uinput", MODE="0660", GROUP="input"`), enables the `uinput` kernel module at boot, adds your user to the `input` group, and reloads udev rules.
 
 *(Log out and log back in for the `input` group membership to take effect.)*
 
@@ -114,13 +124,22 @@ python -c "import torch; print('ROCm/CUDA available:', torch.cuda.is_available()
 
 ## Quick Usage
 
-### Launch the Game in Gamescope (Fixed Resolution)
+### 1. Validate Virtual Input Injection
+
+Verify `/dev/uinput` permissions and test a short virtual key sequence (`W/A/S/D` / `Z/Q/S/D` + `Space`) under Wayland/Hyprland/Gamescope:
 
 ```bash
-gamescope -W 1280 -H 720 -r 60 -- <game_launch_command>
+python scripts/test_uinput.py --check-only   # Verify permissions only
+python scripts/test_uinput.py                # Focus a target window within 3s
 ```
 
-### Monitor Training with TensorBoard
+### 2. Launch Thronefall in Gamescope (Fixed 1280x720 @ 60 FPS)
+
+```bash
+./scripts/launch_game.sh
+```
+
+### 3. Monitor Training with TensorBoard
 
 ```bash
 tensorboard --logdir runs
